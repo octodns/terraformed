@@ -36,7 +36,7 @@ resource "github_team_repository" "review" {
   for_each   = var.repos
 
   team_id    = github_team.review.id
-  repository = each.key
+  repository = github_repository.repo[each.key].name
   permission = "maintain"
 }
 
@@ -91,6 +91,6 @@ resource "github_team_repository" "automation" {
   for_each   = var.repos
 
   team_id    = github_team.automation.id
-  repository = each.key
+  repository = github_repository.repo[each.key].name
   permission = "push"
 }
