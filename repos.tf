@@ -275,3 +275,70 @@ resource "github_repository_ruleset" "repo" {
     deletion            = true
   }
 }
+
+# PyPI publishing
+
+locals {
+  # Repos other than octodns that publish to PyPI.
+  repos_pypi = setsubtract(
+    setunion(var.repos_providers, ["changelet", "proviso"]),
+    var.repos_archived,
+  )
+
+  # Org admins who can approve a PyPI release. Reviewers must be numeric IDs.
+  pypi_reviewers = {
+    "ross"  = 12789
+    "yzguy" = 3869511
+  }
+}
+
+# The environment name must match the trusted publisher config on PyPI.
+resource "github_repository_environment" "pypi-octodns" {
+  repository  = github_repository.octodns.name
+  environment = "pypi"
+
+  can_admins_bypass   = false
+  prevent_self_review = false
+
+  reviewers {
+    users = values(local.pypi_reviewers)
+  }
+
+  deployment_branch_policy {
+    protected_branches     = false
+    custom_branch_policies = true
+  }
+}
+
+resource "github_repository_environment_deployment_policy" "pypi-octodns" {
+  repository  = github_repository.octodns.name
+  environment = github_repository_environment.pypi-octodns.environment
+  tag_pattern = "v*"
+}
+
+resource "github_repository_environment" "pypi" {
+  for_each = local.repos_pypi
+
+  repository  = github_repository.repo[each.key].name
+  environment = "pypi"
+
+  can_admins_bypass   = false
+  prevent_self_review = false
+
+  reviewers {
+    users = values(local.pypi_reviewers)
+  }
+
+  deployment_branch_policy {
+    protected_branches     = false
+    custom_branch_policies = true
+  }
+}
+
+resource "github_repository_environment_deployment_policy" "pypi" {
+  for_each = local.repos_pypi
+
+  repository  = github_repository.repo[each.key].name
+  environment = github_repository_environment.pypi[each.key].environment
+  tag_pattern = "v*"
+}
